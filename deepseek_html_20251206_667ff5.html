@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Romans Journal - Professional Trading Journal</title>
+  <meta name="description" content="Advanced trading journal for tracking performance, analyzing statistics, and improving trading discipline">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js for smooth line chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- React Libraries -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Simple crypto for password hashing -->
+  <script>
+    // Simple SHA-256 implementation for password hashing
+    async function sha256(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      return hashHex;
+    }
+  </script>
+  
+  <style>
+    /* Custom styles for better UI */
+    body {
+      background-color: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+    }
+    
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: #1a1a1a;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: #7f1d1d;
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: #991b1b;
+    }
+    
+    /* Selection color */
+    ::selection {
+      background-color: rgba(127, 29, 29, 0.5);
+      color: white;
+    }
+    
+    /* Smooth transitions */
+    * {
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+    
+    /* Trade log styles */
+    .trade-log-row:hover {
+      background-color: rgba(55, 65, 81, 0.5);
+    }
+    
+    /* Calendar day styles */
+    .calendar-day {
+      min-height: 80px;
+      border: 1px solid rgba(55, 65, 81, 0.5);
+    }
+    
+    .calendar-day:hover {
+      background-color: rgba(55, 65, 81, 0.3);
+    }
+    
+    .calendar-day.positive {
+      background-color: rgba(34, 197, 94, 0.1);
+    }
+    
+    .calendar-day.negative {
+      background-color: rgba(239, 68, 68, 0.1);
+    }
+    
+    /* Smooth chart animation */
+    .chart-container {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+    
+    /* Auth form styles */
+    .auth-form {
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-black">
+  <!-- Navigation for non-JavaScript users -->
+  <noscript>
+    <div class="bg-red-900 text-white p-4 text-center">
+      <p class="text-lg font-bold">JavaScript is required to run Romans Journal.</p>
+      <p class="mt-2">Please enable JavaScript in your browser to use this trading journal.</p>
+    </div>
+  </noscript>
+  
+  <!-- Loading state -->
+  <div id="loading" class="fixed inset-0 bg-black flex flex-col items-center justify-center z-50">
+    <div class="text-center">
+      <div class="inline-block animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-red-900 mb-4"></div>
+      <h1 class="text-3xl font-bold text-red-900 mb-2">Romans Journal</h1>
+      <p class="text-neutral-400">Loading trading journal...</p>
+    </div>
+  </div>
+  
+  <!-- Main app container -->
+  <div id="root" class="opacity-0"></div>
+  
+  <!-- Footer -->
+  <footer class="bg-neutral-900 border-t border-neutral-800 py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="flex flex-col md:flex-row justify-between items-center">
+        <div class="mb-4 md:mb-0">
+          <h3 class="text-2xl font-bold text-red-900">Romans Journal</h3>
+          <p class="text-neutral-400 text-sm mt-1">Professional Trading Journal & Analytics</p>
+        </div>
+        <div class="text-center md:text-right">
+          <p class="text-neutral-400 text-sm">Track. Analyze. Improve.</p>
+          <p class="text-neutral-500 text-xs mt-2">All data is stored locally in your browser</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Lucide React Icons (inline SVG components)
+    const PlusCircleIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('circle', { cx: "12", cy: "12", r: "10" }),
+      React.createElement('line', { x1: "12", y1: "8", x2: "12", y2: "16" }),
+      React.createElement('line', { x1: "8", y1: "12", x2: "16", y2: "12" }))
+    );
+
+    const XIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('line', { x1: "18", y1: "6", x2: "6", y2: "18" }),
+      React.createElement('line', { x1: "6", y1: "6", x2: "18", y2: "18" }))
+    );
+
+    const CheckSquareIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('polyline', { points: "9 11 12 14 22 4" }),
+      React.createElement('path', { d: "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" }))
+    );
+
+    const TrendingUpIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('polyline', { points: "23 6 13.5 15.5 8.5 10.5 1 18" }),
+      React.createElement('polyline', { points: "17 6 23 6 23 12" }))
+    );
+
+    const FileTextIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('path', { d: "M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" }),
+      React.createElement('polyline', { points: "14 2 14 8 20 8" }),
+      React.createElement('line', { x1: "16", y1: "13", x2: "8", y2: "13" }),
+      React.createElement('line', { x1: "16", y1: "17", x2: "8", y2: "17" }),
+      React.createElement('line', { x1: "10", y1: "9", x2: "8", y2: "9" }))
+    );
+
+    const BarChart3Icon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('line', { x1: "18", y1: "20", x2: "18", y2: "10" }),
+      React.createElement('line', { x1: "12", y1: "20", x2: "12", y2: "4" }),
+      React.createElement('line', { x1: "6", y1: "20", x2: "6", y2: "14" }))
+    );
+
+    const SettingsIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('circle', { cx: "12", cy: "12", r: "3" }),
+      React.createElement('path', { d: "M12 1v6m0 6v6m0-18l-4 2m4-2l4 2m-8 14l4 2m-4-2l-2-4m2 4l2 4m6-6l4-2m-4 2l2-4m-2 4l-2 4" }))
+    );
+
+    const LogOutIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('path', { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }),
+      React.createElement('polyline', { points: "16 17 21 12 16 7" }),
+      React.createElement('line', { x1: "21", y1: "12", x2: "9", y2: "12" }))
+    );
+
+    const UserIcon = ({ size = 24, className = "" }) => (
+      React.createElement('svg', {
+        className: className,
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2"
+      },
+      React.createElement('path', { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }),
+      React.createElement('circle', { cx: "12", cy: "7", r: "4" }))
+    );
+
+    // Chart Component for Trade Performance
+    const TradePerformanceChart = ({ trades, accountId = null }) => {
+      const chartRef = useRef(null);
+      const chartInstance = useRef(null);
+      
+      useEffect(() => {
+        if (chartRef.current) {
+          // Filter trades if accountId is provided
+          const filteredTrades = accountId 
+            ? trades.filter(t => t.accountId === accountId)
+            : trades;
+          
+          // Sort trades by date
+          const sortedTrades = [...filteredTrades].sort((a, b) => 
+            new Date(a.date + ' ' + a.time) - new Date(b.date + ' ' + b.time)
+          );
+          
+          // Calculate cumulative P&L
+          let cumulativePnL = 0;
+          const labels = [];
+          const data = [];
+          
+          sortedTrades.forEach(trade => {
+            cumulativePnL += parseFloat(trade.result || 0);
+            labels.push(new Date(trade.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+            data.push(cumulativePnL);
+          });
+          
+          // Create or update chart
+          if (chartInstance.current) {
+            chartInstance.current.destroy();
+          }
+          
+          const ctx = chartRef.current.getContext('2d');
+          chartInstance.current = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: labels,
+              datasets: [{
+                label: 'Cumulative P&L',
+                data: data,
+                borderColor: data[data.length - 1] >= data[0] ? '#22c55e' : '#ef4444',
+                backgroundColor: data[data.length - 1] >= data[0] ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                fill: true,
+                tension: 0.4, // Smooth line
+                pointBackgroundColor: data.map((value, index) => {
+                  const trade = sortedTrades[index];
+                  return trade.outcome === 'win' ? '#22c55e' : '#ef4444';
+                }),
+                pointRadius: 4,
+                pointHoverRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: {
+                  display: false
+                },
+                tooltip: {
+                  mode: 'index',
+                  intersect: false,
+                  callbacks: {
+                    label: function(context) {
+                      const trade = sortedTrades[context.dataIndex];
+                      return [
+                        `Pair: ${trade.pair}`,
+                        `Result: $${parseFloat(trade.result).toFixed(2)}`,
+                        `Cumulative: $${context.raw.toFixed(2)}`
+                      ];
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: {
+                    color: 'rgba(55, 65, 81, 0.3)'
+                  },
+                  ticks: {
+                    color: '#9ca3af'
+                  }
+                },
+                y: {
+                  grid: {
+                    color: 'rgba(55, 65, 81, 0.3)'
+                  },
+                  ticks: {
+                    color: '#9ca3af',
+                    callback: function(value) {
+                      return '$' + value;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+        
+        return () => {
+          if (chartInstance.current) {
+            chartInstance.current.destroy();
+          }
+        };
+      }, [trades, accountId]);
+      
+      return React.createElement('div', { className: "chart-container" },
+        React.createElement('canvas', { ref: chartRef })
+      );
+    };
+
+    // Calendar Component
+    const TradeCalendar = ({ trades, accountId = null, onDayClick }) => {
+      const [currentDate, setCurrentDate] = useState(new Date());
+      
+      // Filter trades if accountId is provided
+      const filteredTrades = accountId 
+        ? trades.filter(t => t.accountId === accountId)
+        : trades;
+      
+      // Group trades by date
+      const tradesByDate = {};
+      filteredTrades.forEach(trade => {
+        const date = trade.date;
+        if (!tradesByDate[date]) tradesByDate[date] = [];
+        tradesByDate[date].push(trade);
+      });
+      
+      // Calculate daily totals
+      const dailyTotals = {};
+      Object.keys(tradesByDate).forEach(date => {
+        const total = tradesByDate[date].reduce((sum, trade) => sum + parseFloat(trade.result || 0), 0);
+        dailyTotals[date] = {
+          total,
+          tradeCount: tradesByDate[date].length,
+          isPositive: total >= 0
+        };
+      });
+      
+      // Get current month details
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      // Get first day of month
+      const firstDay = new Date(year, month, 1);
+      // Get last day of month
+      const lastDay = new Date(year, month + 1, 0);
+      
+      // Calculate days in month
+      const daysInMonth = lastDay.getDate();
+      
+      // Get day of week for first day (0 = Sunday, 1 = Monday, etc.)
+      const firstDayOfWeek = firstDay.getDay();
+      
+      // Create calendar grid
+      const weeks = [];
+      let week = [];
+      
+      // Add empty cells for days before first day of month
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        week.push(null);
+      }
+      
+      // Add days of month
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayData = dailyTotals[dateStr] || null;
+        
+        week.push({
+          day,
+          date: dateStr,
+          data: dayData
+        });
+        
+        if (week.length === 7) {
+          weeks.push(week);
+          week = [];
+        }
+      }
+      
+      // Add empty cells for remaining days in last week
+      if (week.length > 0) {
+        while (week.length < 7) {
+          week.push(null);
+        }
+        weeks.push(week);
+      }
+      
+      // Month names
+      const monthNames = ["January", "February", "March", "April", "May", "June",
+                         "July", "August", "September", "October", "November", "December"];
+      
+      const navigateMonth = (direction) => {
+        const newDate = new Date(currentDate);
+        newDate.setMonth(newDate.getMonth() + direction);
+        setCurrentDate(newDate);
+      };
+      
+      return React.createElement('div', { className: "bg-neutral-900 p-4 rounded-lg border border-neutral-800" },
+        React.createElement('div', { className: "flex justify-between items-center mb-4" },
+          React.createElement('button', {
+            onClick: () => navigateMonth(-1),
+            className: "text-neutral-400 hover:text-white"
+          }, "←"),
+          React.createElement('h3', { className: "text-lg font-semibold" },
+            `${monthNames[month]} ${year}`
+          ),
+          React.createElement('button', {
+            onClick: () => navigateMonth(1),
+            className: "text-neutral-400 hover:text-white"
+          }, "→")
+        ),
+        
+        React.createElement('div', { className: "grid grid-cols-7 gap-1 mb-2" },
+          ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => 
+            React.createElement('div', { key: day, className: "text-center text-neutral-500 text-sm p-2" }, day)
+          )
+        ),
+        
+        React.createElement('div', { className: "grid grid-cols-7 gap-1" },
+          weeks.flat().map((dayInfo, index) => {
+            if (!dayInfo) {
+              return React.createElement('div', { key: index, className: "calendar-day p-1" });
+            }
+            
+            const { day, date, data } = dayInfo;
+            const hasTrades = data !== null;
+            
+            return React.createElement('div', {
+              key: index,
+              className: `calendar-day p-1 cursor-pointer ${hasTrades ? (data.isPositive ? 'positive' : 'negative') : ''}`,
+              onClick: () => hasTrades && onDayClick(date)
+            },
+              React.createElement('div', { className: "text-right text-sm mb-1" },
+                React.createElement('span', { 
+                  className: `font-semibold ${hasTrades ? 'text-white' : 'text-neutral-600'}` 
+                }, day)
+              ),
+              
+              hasTrades && React.createElement('div', { className: "text-xs space-y-1" },
+                React.createElement('div', { 
+                  className: `font-bold ${data.isPositive ? 'text-green-500' : 'text-red-500'}` 
+                }, `$${data.total.toFixed(2)}`),
+                React.createElement('div', { className: "text-neutral-400" },
+                  `${data.tradeCount} trade${data.tradeCount !== 1 ? 's' : ''}`
+                )
+              )
+            );
+          })
+        )
+      );
+    };
+
+    // Trade Log Component
+    const TradeLog = ({ trades, accountId = null, onTradeClick }) => {
+      // Filter trades if accountId is provided
+      const filteredTrades = accountId 
+        ? trades.filter(t => t.accountId === accountId)
+        : trades;
+      
+      // Sort by date (newest first)
+      const sortedTrades = [...filteredTrades].sort((a, b) => 
+        new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time)
+      );
+      
+      return React.createElement('div', { className: "bg-neutral-900 rounded-lg border border-neutral-800 overflow-hidden" },
+        React.createElement('div', { className: "overflow-x-auto" },
+          React.createElement('table', { className: "w-full" },
+            React.createElement('thead', { className: "bg-neutral-800" },
+              React.createElement('tr', null,
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "Date"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "Pair"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "Side"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "RR"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "Status"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "P&L"),
+                React.createElement('th', { className: "text-left p-4 text-sm font-semibold text-neutral-400" }, "Net P&L")
+              )
+            ),
+            React.createElement('tbody', null,
+              sortedTrades.length > 0 ? 
+                sortedTrades.map(trade => {
+                  const result = parseFloat(trade.result || 0);
+                  const isWin = trade.outcome === 'win';
+                  const riskAmount = parseFloat(trade.risk || 0);
+                  const percentChange = riskAmount > 0 ? (result / riskAmount * 100).toFixed(2) : '0.00';
+                  
+                  // Determine side (buy/sell) from bias
+                  const side = trade.bias === 'Bullish' ? 'BUY' : trade.bias === 'Bearish' ? 'SELL' : 'N/A';
+                  
+                  return React.createElement('tr', {
+                    key: trade.id,
+                    className: "trade-log-row border-b border-neutral-800 hover:bg-neutral-800 cursor-pointer",
+                    onClick: () => onTradeClick(trade)
+                  },
+                    React.createElement('td', { className: "p-4" },
+                      React.createElement('div', { className: "text-sm" }, 
+                        new Date(trade.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                      ),
+                      React.createElement('div', { className: "text-xs text-neutral-500" }, trade.time || '')
+                    ),
+                    React.createElement('td', { className: "p-4 font-semibold" }, trade.pair),
+                    React.createElement('td', { className: "p-4" },
+                      React.createElement('span', { 
+                        className: `px-2 py-1 rounded text-xs font-semibold ${side === 'BUY' ? 'bg-green-900 text-green-300' : side === 'SELL' ? 'bg-red-900 text-red-300' : 'bg-neutral-700 text-neutral-300'}` 
+                      }, side)
+                    ),
+                    React.createElement('td', { className: "p-4" }, trade.rr || 'N/A'),
+                    React.createElement('td', { className: "p-4" },
+                      React.createElement('div', { className: "flex items-center" },
+                        React.createElement('div', { 
+                          className: `w-3 h-3 rounded-full mr-2 ${isWin ? 'bg-green-500' : 'bg-red-500'}` 
+                        }),
+                        React.createElement('span', { 
+                          className: `font-semibold ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                        }, isWin ? 'WIN' : 'LOSS')
+                      )
+                    ),
+                    React.createElement('td', { className: "p-4" },
+                      React.createElement('div', { 
+                        className: `font-semibold ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                      }, `${percentChange}%`),
+                      React.createElement('div', { 
+                        className: `text-sm ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                      }, `$${result.toFixed(2)}`)
+                    ),
+                    React.createElement('td', { className: "p-4" },
+                      React.createElement('div', { 
+                        className: `font-bold text-lg ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                      }, `$${result.toFixed(2)}`),
+                      React.createElement('div', { 
+                        className: `w-full h-1 mt-1 ${isWin ? 'bg-green-500' : 'bg-red-500'}` 
+                      })
+                    )
+                  );
+                })
+                :
+                React.createElement('tr', null,
+                  React.createElement('td', { colSpan: "7", className: "p-8 text-center text-neutral-500" },
+                    "No trades found. Add your first trade!"
+                  )
+                )
+            )
+          )
+        )
+      );
+    };
+
+    function TradingJournal() {
+      const [currentPage, setCurrentPage] = useState('dashboard');
+      const [showChecklist, setShowChecklist] = useState(false);
+      const [user, setUser] = useState(null);
+      const [emailInput, setEmailInput] = useState('');
+      const [passwordInput, setPasswordInput] = useState('');
+      const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
+      const [accounts, setAccounts] = useState([]);
+      const [trades, setTrades] = useState([]);
+      const [selectedAccountId, setSelectedAccountId] = useState(null);
+      const [selectedTrade, setSelectedTrade] = useState(null);
+      const [selectedDate, setSelectedDate] = useState(null);
+      const [newTrade, setNewTrade] = useState({
+        pair: '',
+        date: new Date().toISOString().split('T')[0],
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        risk: '',
+        rr: '',
+        outcome: '',
+        confidence: '',
+        bias: '',
+        confirmation: '',
+        screenshot: '',
+        notes: '',
+        accountId: ''
+      });
+      const [newAccount, setNewAccount] = useState({ name: '', balance: '' });
+      const [logAccountFilter, setLogAccountFilter] = useState('');
+      const [showUserMenu, setShowUserMenu] = useState(false);
+
+      const checklist = [
+        'Market structure analyzed',
+        'Key levels identified',
+        'Risk management set',
+        'Trade plan documented',
+        'Emotional state checked'
+      ];
+
+      // Simple hash function for passwords
+      const hashPassword = async (password) => {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(password);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        return hashHex;
+      };
+
+      // Initialize with user authentication
+      useEffect(() => {
+        // Hide loading screen
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('root').classList.remove('opacity-0');
+        
+        // Check if user is already logged in
+        const storedUser = localStorage.getItem('tradingJournalUser');
+        if (storedUser) {
+          const userData = JSON.parse(storedUser);
+          setUser(userData);
+          
+          // Load user-specific data
+          const userAccountsKey = `tradingAccounts_${userData.email}`;
+          const userTradesKey = `tradingTrades_${userData.email}`;
+          
+          const storedAccounts = localStorage.getItem(userAccountsKey);
+          const storedTrades = localStorage.getItem(userTradesKey);
+          
+          if (storedAccounts) {
+            const parsedAccounts = JSON.parse(storedAccounts);
+            setAccounts(parsedAccounts);
+            if (parsedAccounts.length > 0) {
+              setSelectedAccountId(parsedAccounts[0].id);
+              setLogAccountFilter(parsedAccounts[0].id);
+            }
+          } else {
+            // Create sample accounts if none exist for this user
+            const sampleAccounts = [
+              { id: '1', name: 'Main Trading Account', initialBalance: 10000, currentBalance: 11250 },
+              { id: '2', name: 'Swing Trading Account', initialBalance: 5000, currentBalance: 5250 },
+              { id: '3', name: 'Scalping Account', initialBalance: 3000, currentBalance: 2850 }
+            ];
+            setAccounts(sampleAccounts);
+            setSelectedAccountId('1');
+            setLogAccountFilter('1');
+            localStorage.setItem(userAccountsKey, JSON.stringify(sampleAccounts));
+          }
+          
+          if (storedTrades) {
+            setTrades(JSON.parse(storedTrades));
+          } else {
+            // Create sample trades if none exist for this user
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const twoDaysAgo = new Date(today);
+            twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+            const threeDaysAgo = new Date(today);
+            threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+            const fourDaysAgo = new Date(today);
+            fourDaysAgo.setDate(fourDaysAgo.getDate() - 4);
+            
+            const sampleTrades = [
+              {
+                id: '1',
+                pair: 'EUR/USD',
+                date: today.toISOString().split('T')[0],
+                time: '09:30',
+                risk: '100',
+                rr: '1:2',
+                outcome: 'win',
+                confidence: 'High',
+                bias: 'Bullish',
+                confirmation: 'Price action + RSI divergence',
+                notes: 'Nice breakout from consolidation',
+                accountId: '1',
+                result: '200'
+              },
+              {
+                id: '2',
+                pair: 'GBP/JPY',
+                date: yesterday.toISOString().split('T')[0],
+                time: '14:45',
+                risk: '75',
+                rr: '1:1.5',
+                outcome: 'loss',
+                confidence: 'Medium',
+                bias: 'Bearish',
+                confirmation: 'Break of key support',
+                notes: 'False breakout, got stopped out',
+                accountId: '1',
+                result: '-75'
+              },
+              {
+                id: '3',
+                pair: 'BTC/USD',
+                date: twoDaysAgo.toISOString().split('T')[0],
+                time: '16:20',
+                risk: '200',
+                rr: '1:3',
+                outcome: 'win',
+                confidence: 'High',
+                bias: 'Bullish',
+                confirmation: 'Order block + market structure shift',
+                notes: 'Perfect entry at liquidity grab',
+                accountId: '2',
+                result: '600'
+              },
+              {
+                id: '4',
+                pair: 'AAPL',
+                date: threeDaysAgo.toISOString().split('T')[0],
+                time: '10:15',
+                risk: '150',
+                rr: '1:1.8',
+                outcome: 'win',
+                confidence: 'Medium',
+                bias: 'Bullish',
+                confirmation: 'Earnings breakout',
+                notes: 'Strong earnings report',
+                accountId: '1',
+                result: '270'
+              },
+              {
+                id: '5',
+                pair: 'TSLA',
+                date: fourDaysAgo.toISOString().split('T')[0],
+                time: '11:30',
+                risk: '120',
+                rr: '1:1.2',
+                outcome: 'loss',
+                confidence: 'Low',
+                bias: 'Bearish',
+                confirmation: 'Failed breakout',
+                notes: 'Market reversal',
+                accountId: '3',
+                result: '-120'
+              }
+            ];
+            setTrades(sampleTrades);
+            localStorage.setItem(userTradesKey, JSON.stringify(sampleTrades));
+          }
+        }
+      }, []);
+
+      const handleLogin = async () => {
+        if (!emailInput || !passwordInput) {
+          alert("Please enter both email and password.");
+          return;
+        }
+        
+        // Get stored users
+        const storedUsers = JSON.parse(localStorage.getItem('tradingJournalUsers') || '[]');
+        const hashedPassword = await hashPassword(passwordInput);
+        
+        if (authMode === 'login') {
+          // Login existing user
+          const user = storedUsers.find(u => u.email === emailInput && u.password === hashedPassword);
+          if (user) {
+            const userData = { email: user.email, joined: user.joined };
+            setUser(userData);
+            localStorage.setItem('tradingJournalUser', JSON.stringify(userData));
+            
+            // Reset form
+            setEmailInput('');
+            setPasswordInput('');
+          } else {
+            alert("Invalid email or password. Please try again.");
+          }
+        } else {
+          // Register new user
+          const existingUser = storedUsers.find(u => u.email === emailInput);
+          if (existingUser) {
+            alert("An account with this email already exists. Please login instead.");
+            setAuthMode('login');
+            return;
+          }
+          
+          const newUser = {
+            email: emailInput,
+            password: hashedPassword,
+            joined: new Date().toISOString()
+          };
+          
+          // Save user to users list
+          const updatedUsers = [...storedUsers, newUser];
+          localStorage.setItem('tradingJournalUsers', JSON.stringify(updatedUsers));
+          
+          // Login the new user
+          const userData = { email: newUser.email, joined: newUser.joined };
+          setUser(userData);
+          localStorage.setItem('tradingJournalUser', JSON.stringify(userData));
+          
+          // Reset form
+          setEmailInput('');
+          setPasswordInput('');
+          
+          alert("Account created successfully! You are now logged in.");
+        }
+      };
+
+      const handleLogout = () => {
+        if (confirm("Are you sure you want to log out?")) {
+          setUser(null);
+          setAccounts([]);
+          setTrades([]);
+          setSelectedAccountId(null);
+          setSelectedTrade(null);
+          setSelectedDate(null);
+          setShowUserMenu(false);
+          localStorage.removeItem('tradingJournalUser');
+          setCurrentPage('dashboard');
+        }
+      };
+
+      const deleteUserAccount = () => {
+        if (confirm("⚠️ WARNING: This will permanently delete ALL your data including trades, accounts, and user profile. This action cannot be undone. Are you sure?")) {
+          // Remove user data
+          const userAccountsKey = `tradingAccounts_${user.email}`;
+          const userTradesKey = `tradingTrades_${user.email}`;
+          
+          localStorage.removeItem(userAccountsKey);
+          localStorage.removeItem(userTradesKey);
+          
+          // Remove user from users list
+          const storedUsers = JSON.parse(localStorage.getItem('tradingJournalUsers') || '[]');
+          const updatedUsers = storedUsers.filter(u => u.email !== user.email);
+          localStorage.setItem('tradingJournalUsers', JSON.stringify(updatedUsers));
+          
+          // Logout user
+          handleLogout();
+          
+          alert("Your account and all data have been permanently deleted.");
+        }
+      };
+
+      const addAccount = () => {
+        if (newAccount.name && newAccount.balance) {
+          const account = {
+            id: Date.now().toString(),
+            name: newAccount.name,
+            initialBalance: parseFloat(newAccount.balance),
+            currentBalance: parseFloat(newAccount.balance),
+            created: new Date().toISOString()
+          };
+          const updated = [...accounts, account];
+          setAccounts(updated);
+          
+          // Save to user-specific storage
+          const userAccountsKey = `tradingAccounts_${user.email}`;
+          localStorage.setItem(userAccountsKey, JSON.stringify(updated));
+          
+          setNewAccount({ name: '', balance: '' });
+          
+          // Set as selected account
+          setSelectedAccountId(account.id);
+          setLogAccountFilter(account.id);
+        }
+      };
+
+      const deleteAccount = (id) => {
+        if (accounts.length <= 1) {
+          alert("You must have at least one trading account.");
+          return;
+        }
+        
+        if (confirm("Are you sure you want to delete this account? All associated trades will also be deleted.")) {
+          const updated = accounts.filter(a => a.id !== id);
+          const updatedTrades = trades.filter(t => t.accountId !== id);
+          
+          setAccounts(updated);
+          setTrades(updatedTrades);
+          
+          // Save to user-specific storage
+          const userAccountsKey = `tradingAccounts_${user.email}`;
+          const userTradesKey = `tradingTrades_${user.email}`;
+          
+          localStorage.setItem(userAccountsKey, JSON.stringify(updated));
+          localStorage.setItem(userTradesKey, JSON.stringify(updatedTrades));
+          
+          if (selectedAccountId === id) {
+            const newSelectedId = updated.length > 0 ? updated[0].id : null;
+            setSelectedAccountId(newSelectedId);
+            setLogAccountFilter(newSelectedId);
+          }
+          if (selectedTrade && selectedTrade.accountId === id) {
+            setSelectedTrade(null);
+          }
+        }
+      };
+
+      const addTrade = () => {
+        if (newTrade.pair && newTrade.date && newTrade.outcome && newTrade.accountId && newTrade.risk && newTrade.rr) {
+          const riskAmount = parseFloat(newTrade.risk);
+          const rrParts = newTrade.rr.split(':');
+          if (rrParts.length !== 2) {
+            alert("Please enter Risk:Reward ratio in format like '1:2'");
+            return;
+          }
+          
+          const rrRatio = parseFloat(rrParts[1]) / parseFloat(rrParts[0]);
+          const result = newTrade.outcome === 'win' ? riskAmount * rrRatio : -riskAmount;
+          
+          const trade = { 
+            ...newTrade, 
+            id: Date.now().toString(), 
+            result: result.toString(),
+            timestamp: new Date().toISOString()
+          };
+          const updated = [...trades, trade];
+          setTrades(updated);
+          
+          // Save to user-specific storage
+          const userTradesKey = `tradingTrades_${user.email}`;
+          localStorage.setItem(userTradesKey, JSON.stringify(updated));
+          
+          // Update account balance
+          const accountIndex = accounts.findIndex(a => a.id === newTrade.accountId);
+          if (accountIndex !== -1) {
+            const updatedAccounts = [...accounts];
+            updatedAccounts[accountIndex].currentBalance += result;
+            setAccounts(updatedAccounts);
+            
+            // Save updated accounts
+            const userAccountsKey = `tradingAccounts_${user.email}`;
+            localStorage.setItem(userAccountsKey, JSON.stringify(updatedAccounts));
+          }
+          
+          // Reset form
+          setNewTrade({
+            pair: '', 
+            date: new Date().toISOString().split('T')[0],
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            risk: '', 
+            rr: '', 
+            outcome: '',
+            confidence: '', 
+            bias: '', 
+            confirmation: '', 
+            screenshot: '', 
+            notes: '', 
+            accountId: newTrade.accountId || ''
+          });
+          
+          // Show success message
+          alert(`Trade added successfully! Result: $${result.toFixed(2)}`);
+        } else {
+          alert("Please fill in all required fields: Pair, Date, Risk, RR, Outcome, and Account.");
+        }
+      };
+
+      const calculateStats = (accountId = null) => {
+        const filteredTrades = accountId ? trades.filter(t => t.accountId === accountId) : trades;
+        const wins = filteredTrades.filter(t => parseFloat(t.result) > 0).length;
+        const losses = filteredTrades.filter(t => parseFloat(t.result) < 0).length;
+        const winRate = filteredTrades.length > 0 ? ((wins / filteredTrades.length) * 100).toFixed(1) : 0;
+        const totalPnL = filteredTrades.reduce((sum, t) => sum + parseFloat(t.result || 0), 0);
+        const avgWin = wins > 0 ? filteredTrades.filter(t => parseFloat(t.result) > 0).reduce((sum, t) => sum + parseFloat(t.result), 0) / wins : 0;
+        const avgLoss = losses > 0 ? filteredTrades.filter(t => parseFloat(t.result) < 0).reduce((sum, t) => sum + parseFloat(t.result), 0) / losses : 0;
+        const profitFactor = losses > 0 ? Math.abs((avgWin * wins) / (avgLoss * losses)) : wins > 0 ? Infinity : 0;
+        
+        return { 
+          wins, 
+          losses, 
+          winRate, 
+          totalPnL, 
+          total: filteredTrades.length,
+          avgWin: avgWin.toFixed(2),
+          avgLoss: avgLoss.toFixed(2),
+          profitFactor: profitFactor.toFixed(2)
+        };
+      };
+
+      const getRecentTrades = (limit = 5) => {
+        return [...trades]
+          .sort((a, b) => new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time))
+          .slice(0, limit);
+      };
+
+      const stats = calculateStats();
+
+      const TradeReportModal = ({ trade, onClose, date = null }) => {
+        const tradesToShow = trade ? [trade] : (date ? trades.filter(t => t.date === date) : []);
+        
+        return React.createElement('div', {
+          className: "fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4",
+          onClick: onClose
+        },
+          React.createElement('div', {
+            className: "bg-neutral-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto border border-red-900",
+            onClick: (e) => e.stopPropagation()
+          },
+            React.createElement('div', { className: "sticky top-0 bg-neutral-900 border-b border-neutral-800 p-6 flex justify-between items-center" },
+              React.createElement('h2', { className: "text-2xl font-bold text-red-900" }, "Trade Report Details"),
+              React.createElement('button', { 
+                onClick: onClose, 
+                className: "text-neutral-400 hover:text-white" 
+              }, React.createElement(XIcon, { size: 24 }))
+            ),
+            
+            React.createElement('div', { className: "p-6 space-y-6" },
+              tradesToShow.map(t => {
+                const account = accounts.find(a => a.id === t.accountId);
+                const dailyPercent = account ? ((parseFloat(t.result) / account.initialBalance) * 100).toFixed(2) : 0;
+                
+                return React.createElement('div', { 
+                  key: t.id, 
+                  className: "bg-neutral-800 rounded-lg p-6 border border-neutral-700" 
+                },
+                  React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
+                    React.createElement('div', null,
+                      React.createElement('h3', { className: "text-red-900 font-semibold mb-4 text-lg" }, "Trade Information"),
+                      React.createElement('div', { className: "space-y-3" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Trading Pair"),
+                          React.createElement('p', { className: "text-white font-semibold text-lg" }, t.pair)
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Date & Time"),
+                          React.createElement('p', { className: "text-white" }, 
+                            `${new Date(t.date).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${t.time || 'N/A'}`)
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Account"),
+                          React.createElement('p', { className: "text-white" }, account?.name || 'Unknown')
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Outcome"),
+                          React.createElement('p', { 
+                            className: `font-bold text-lg ${t.outcome === 'win' ? 'text-green-500' : 'text-red-500'}` 
+                          }, t.outcome?.toUpperCase())
+                        )
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('h3', { className: "text-red-900 font-semibold mb-4 text-lg" }, "Performance"),
+                      React.createElement('div', { className: "space-y-3" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Risk Amount"),
+                          React.createElement('p', { className: "text-white font-semibold" }, `$${parseFloat(t.risk).toFixed(2)}`)
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Risk Reward"),
+                          React.createElement('p', { className: "text-white" }, t.rr || 'N/A')
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Result"),
+                          React.createElement('p', { 
+                            className: `font-bold text-2xl ${parseFloat(t.result) >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                          }, `$${parseFloat(t.result).toFixed(2)}`),
+                          React.createElement('p', { 
+                            className: `text-sm ${parseFloat(dailyPercent) >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                          }, `${dailyPercent >= 0 ? '+' : ''}${dailyPercent}%`)
+                        )
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('h3', { className: "text-red-900 font-semibold mb-4 text-lg" }, "Analysis"),
+                      React.createElement('div', { className: "space-y-3" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Bias"),
+                          React.createElement('p', { className: "text-white" }, t.bias || 'N/A')
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Confidence"),
+                          React.createElement('p', { className: "text-white" }, t.confidence || 'N/A')
+                        ),
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Confirmation"),
+                          React.createElement('p', { className: "text-white" }, t.confirmation || 'N/A')
+                        )
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('h3', { className: "text-red-900 font-semibold mb-4 text-lg" }, "Additional Details"),
+                      React.createElement('div', { className: "space-y-3" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Notes"),
+                          React.createElement('p', { className: "text-white" }, t.notes || 'No notes added')
+                        ),
+                        t.screenshot && React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm mb-2" }, "Screenshot"),
+                          React.createElement('a', { 
+                            href: t.screenshot, 
+                            target: "_blank", 
+                            rel: "noopener noreferrer",
+                            className: "text-red-900 hover:text-red-700 underline break-all"
+                          }, "View Screenshot")
+                        )
+                      )
+                    )
+                  )
+                );
+              })
+            )
+          )
+        );
+      };
+
+      // Auth Screen
+      if (!user) {
+        return React.createElement('div', { className: "min-h-screen bg-black flex items-center justify-center p-4" },
+          React.createElement('div', { className: "bg-neutral-900 p-8 rounded-lg shadow-2xl max-w-md w-full border border-neutral-800 auth-form" },
+            React.createElement('h1', { className: "text-4xl font-bold text-red-900 mb-2 text-center" }, "Romans Journal"),
+            React.createElement('p', { className: "text-neutral-400 text-center mb-6" }, "Professional Trading Journal & Analytics"),
+            
+            React.createElement('div', { className: "mb-6" },
+              React.createElement('div', { className: "flex mb-4 border-b border-neutral-800" },
+                React.createElement('button', {
+                  onClick: () => setAuthMode('login'),
+                  className: `flex-1 py-3 font-semibold ${authMode === 'login' ? 'text-red-900 border-b-2 border-red-900' : 'text-neutral-400'}` 
+                }, "Login"),
+                React.createElement('button', {
+                  onClick: () => setAuthMode('register'),
+                  className: `flex-1 py-3 font-semibold ${authMode === 'register' ? 'text-red-900 border-b-2 border-red-900' : 'text-neutral-400'}` 
+                }, "Register")
+              ),
+              
+              React.createElement('div', { className: "space-y-4" },
+                React.createElement('input', {
+                  type: "email",
+                  placeholder: "Email Address",
+                  value: emailInput,
+                  onChange: (e) => setEmailInput(e.target.value),
+                  className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                  required: true
+                }),
+                React.createElement('input', {
+                  type: "password",
+                  placeholder: "Password",
+                  value: passwordInput,
+                  onChange: (e) => setPasswordInput(e.target.value),
+                  className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                  required: true
+                }),
+                authMode === 'register' && React.createElement('div', { className: "text-xs text-neutral-500" },
+                  "Password must be at least 6 characters. Your data will be securely stored locally."
+                )
+              )
+            ),
+            
+            React.createElement('button', {
+              onClick: handleLogin,
+              className: "w-full bg-red-900 text-white py-3 rounded hover:bg-red-800 transition font-semibold mb-4"
+            }, authMode === 'login' ? "Login to Journal" : "Create Account"),
+            
+            React.createElement('div', { className: "text-center text-neutral-500 text-sm" },
+              React.createElement('p', null, "Your data is stored locally in your browser"),
+              React.createElement('p', { className: "mt-2" }, "Secure • Private • No server communication")
+            ),
+            
+            React.createElement('div', { className: "mt-6 pt-6 border-t border-neutral-800 text-center" },
+              React.createElement('button', {
+                onClick: () => {
+                  // Demo login
+                  setEmailInput('demo@example.com');
+                  setPasswordInput('demo123');
+                  setTimeout(() => handleLogin(), 100);
+                },
+                className: "text-red-900 hover:text-red-700 text-sm"
+              }, "Try Demo Account")
+            )
+          )
+        );
+      }
+
+      // Main Application
+      return React.createElement('div', { className: "min-h-screen bg-black text-white" },
+        // Trade Report Modal
+        (selectedTrade || selectedDate) && React.createElement(TradeReportModal, { 
+          trade: selectedTrade, 
+          date: selectedDate,
+          onClose: () => {
+            setSelectedTrade(null);
+            setSelectedDate(null);
+          }
+        }),
+        
+        // User Menu Dropdown
+        showUserMenu && React.createElement('div', { className: "fixed right-4 top-20 bg-neutral-900 p-4 rounded-lg shadow-2xl border border-neutral-800 z-50 w-64" },
+          React.createElement('div', { className: "flex items-center gap-3 mb-4" },
+            React.createElement('div', { className: "w-10 h-10 rounded-full bg-red-900 flex items-center justify-center" },
+              React.createElement(UserIcon, { size: 20, className: "text-white" })
+            ),
+            React.createElement('div', null,
+              React.createElement('p', { className: "font-semibold" }, user.email),
+              React.createElement('p', { className: "text-xs text-neutral-400" }, `Joined ${new Date(user.joined).toLocaleDateString()}`)
+            )
+          ),
+          
+          React.createElement('div', { className: "space-y-2" },
+            React.createElement('button', {
+              onClick: () => {
+                setShowUserMenu(false);
+                setShowChecklist(true);
+              },
+              className: "w-full text-left px-3 py-2 rounded hover:bg-neutral-800 flex items-center gap-2"
+            },
+              React.createElement(CheckSquareIcon, { size: 16 }),
+              "Trading Checklist"
+            ),
+            
+            React.createElement('button', {
+              onClick: () => {
+                setShowUserMenu(false);
+                if (confirm("This will reset all your data to default sample data. Continue?")) {
+                  // Reset to sample data
+                  const userAccountsKey = `tradingAccounts_${user.email}`;
+                  const userTradesKey = `tradingTrades_${user.email}`;
+                  
+                  // Create sample accounts
+                  const sampleAccounts = [
+                    { id: '1', name: 'Main Trading Account', initialBalance: 10000, currentBalance: 10000 },
+                    { id: '2', name: 'Swing Trading Account', initialBalance: 5000, currentBalance: 5000 },
+                    { id: '3', name: 'Scalping Account', initialBalance: 3000, currentBalance: 3000 }
+                  ];
+                  setAccounts(sampleAccounts);
+                  localStorage.setItem(userAccountsKey, JSON.stringify(sampleAccounts));
+                  
+                  // Clear trades
+                  setTrades([]);
+                  localStorage.setItem(userTradesKey, JSON.stringify([]));
+                  
+                  setSelectedAccountId('1');
+                  setLogAccountFilter('1');
+                  
+                  alert("All data has been reset to default.");
+                }
+              },
+              className: "w-full text-left px-3 py-2 rounded hover:bg-neutral-800 flex items-center gap-2"
+            },
+              React.createElement('svg', { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
+                React.createElement('path', { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }),
+                React.createElement('path', { d: "M3 3v5h5" })
+              ),
+              "Reset to Default"
+            ),
+            
+            React.createElement('button', {
+              onClick: deleteUserAccount,
+              className: "w-full text-left px-3 py-2 rounded hover:bg-red-900 hover:text-white flex items-center gap-2 text-red-500"
+            },
+              React.createElement(XIcon, { size: 16 }),
+              "Delete Account & All Data"
+            ),
+            
+            React.createElement('div', { className: "border-t border-neutral-800 pt-2 mt-2" },
+              React.createElement('button', {
+                onClick: handleLogout,
+                className: "w-full text-left px-3 py-2 rounded hover:bg-neutral-800 flex items-center gap-2"
+              },
+                React.createElement(LogOutIcon, { size: 16 }),
+                "Logout"
+              )
+            )
+          )
+        ),
+        
+        // Header
+        React.createElement('header', { className: "bg-neutral-900 border-b border-neutral-800 p-4 sticky top-0 z-40" },
+          React.createElement('div', { className: "max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4" },
+            React.createElement('h1', {
+              className: "text-3xl font-bold text-red-900 cursor-pointer hover:text-red-800 transition text-center sm:text-left",
+              onClick: () => setCurrentPage('dashboard')
+            }, "Romans Journal"),
+            React.createElement('div', { className: "flex gap-4 items-center" },
+              React.createElement('button', {
+                onClick: () => setShowChecklist(!showChecklist),
+                className: `flex items-center gap-2 px-4 py-2 rounded transition ${showChecklist ? 'bg-red-900 text-white' : 'text-neutral-400 hover:text-white hover:bg-neutral-800'}`,
+                title: "Trading Checklist"
+              },
+                React.createElement(CheckSquareIcon, { size: 18 }),
+                React.createElement('span', { className: "font-medium text-sm hidden sm:inline" }, "Checklist")
+              ),
+              React.createElement('div', { className: "relative" },
+                React.createElement('button', {
+                  onClick: () => setShowUserMenu(!showUserMenu),
+                  className: "flex items-center gap-2 px-4 py-2 rounded text-neutral-400 hover:text-white hover:bg-neutral-800"
+                },
+                  React.createElement(UserIcon, { size: 18 }),
+                  React.createElement('span', { className: "font-medium text-sm hidden md:inline" }, user.email.split('@')[0]),
+                  React.createElement('svg', { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2" },
+                    React.createElement('polyline', { points: "6 9 12 15 18 9" })
+                  )
+                )
+              )
+            )
+          )
+        ),
+
+        // Checklist Sidebar
+        showChecklist && React.createElement('div', { className: "fixed right-4 top-20 bg-neutral-900 p-4 rounded-lg shadow-2xl border border-neutral-800 z-50 w-72" },
+          React.createElement('div', { className: "flex justify-between items-center mb-3" },
+            React.createElement('h3', { className: "text-red-900 font-semibold" }, "Trading Checklist"),
+            React.createElement('button', { onClick: () => setShowChecklist(false) },
+              React.createElement(XIcon, { size: 18, className: "text-neutral-400 hover:text-white" })
+            )
+          ),
+          checklist.map((item, idx) => (
+            React.createElement('div', { key: idx, className: "flex items-center gap-2 mb-2" },
+              React.createElement('input', { type: "checkbox", className: "w-4 h-4 accent-red-900" }),
+              React.createElement('label', { className: "text-sm text-neutral-300" }, item)
+            )
+          )),
+          React.createElement('div', { className: "mt-4 pt-3 border-t border-neutral-800 text-xs text-neutral-500" },
+            "Complete before each trading session"
+          )
+        ),
+
+        // Navigation
+        React.createElement('nav', { className: "bg-neutral-900 border-b border-neutral-800" },
+          React.createElement('div', { className: "max-w-7xl mx-auto px-4 py-3 flex gap-2 sm:gap-6 overflow-x-auto" },
+            [
+              { id: 'dashboard', icon: TrendingUpIcon, label: 'Dashboard' },
+              { id: 'accounts', icon: SettingsIcon, label: 'Accounts' },
+              { id: 'statistics', icon: BarChart3Icon, label: 'Statistics' },
+              { id: 'tradesLog', icon: FileTextIcon, label: 'Trades Log' },
+              { id: 'addTrade', icon: PlusCircleIcon, label: 'Add Trade' }
+            ].map(nav => (
+              React.createElement('button', {
+                key: nav.id,
+                onClick: () => {
+                  setCurrentPage(nav.id);
+                  setShowUserMenu(false);
+                },
+                className: `flex items-center gap-2 px-3 sm:px-4 py-2 rounded transition whitespace-nowrap ${
+                  currentPage === nav.id
+                    ? 'bg-red-900 text-white'
+                    : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                }`
+              },
+                React.createElement(nav.icon, { size: 18 }),
+                React.createElement('span', { className: "font-medium text-sm sm:text-base" }, nav.label)
+              )
+            ))
+          )
+        ),
+
+        // Main Content
+        React.createElement('main', { className: "max-w-7xl mx-auto p-4 sm:p-6" },
+          // Dashboard Page
+          currentPage === 'dashboard' && React.createElement('div', null,
+            React.createElement('h2', { className: "text-2xl font-bold text-red-900 mb-6" }, "Dashboard"),
+            
+            React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8" },
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2" }, "Total Trades"),
+                React.createElement('p', { className: "text-3xl font-bold" }, stats.total)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2" }, "Win Rate"),
+                React.createElement('p', { className: "text-3xl font-bold text-green-500" }, `${stats.winRate}%`)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2" }, "Total P&L"),
+                React.createElement('p', { 
+                  className: `text-3xl font-bold ${stats.totalPnL >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                }, `$${stats.totalPnL.toFixed(2)}`)
+              )
+            ),
+
+            React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8" },
+              React.createElement('div', null,
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Trade Performance Chart"),
+                React.createElement('div', { className: "bg-neutral-900 p-4 rounded-lg border border-neutral-800" },
+                  React.createElement(TradePerformanceChart, { trades: trades })
+                )
+              ),
+              
+              React.createElement('div', null,
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Top Performing Accounts"),
+                React.createElement('div', { className: "grid grid-cols-1 gap-4" },
+                  accounts.sort((a, b) => b.currentBalance - a.currentBalance).slice(0, 3).map(account => {
+                    const accountStats = calculateStats(account.id);
+                    const profitPercent = ((account.currentBalance - account.initialBalance) / account.initialBalance * 100).toFixed(2);
+                    return React.createElement('div', {
+                      key: account.id,
+                      className: "bg-neutral-900 p-4 rounded-lg border border-neutral-800 cursor-pointer hover:border-red-900 transition",
+                      onClick: () => {
+                        setSelectedAccountId(account.id);
+                        setCurrentPage('statistics');
+                      }
+                    },
+                      React.createElement('h4', { className: "font-semibold text-lg mb-2" }, account.name),
+                      React.createElement('div', { className: "flex justify-between" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Balance"),
+                          React.createElement('p', { className: "font-semibold" }, `$${account.currentBalance.toFixed(2)}`)
+                        ),
+                        React.createElement('div', { className: "text-right" },
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Profit/Loss"),
+                          React.createElement('p', { 
+                            className: `font-semibold ${parseFloat(profitPercent) >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                          }, `${profitPercent >= 0 ? '+' : ''}${profitPercent}%`)
+                        )
+                      ),
+                      React.createElement('p', { className: "text-neutral-400 text-sm mt-2" }, 
+                        `Win Rate: ${accountStats.winRate}% • Trades: ${accountStats.total}`)
+                    );
+                  })
+                )
+              )
+            )
+          ),
+
+          // Accounts Page
+          currentPage === 'accounts' && React.createElement('div', null,
+            React.createElement('h2', { className: "text-2xl font-bold text-red-900 mb-6" }, "Trading Accounts"),
+            
+            React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800 mb-6" },
+              React.createElement('h3', { className: "text-lg font-semibold mb-4" }, "Add New Account"),
+              React.createElement('div', { className: "flex flex-col sm:flex-row gap-4" },
+                React.createElement('input', {
+                  type: "text",
+                  placeholder: "Account Name (e.g., 'Main Trading')",
+                  value: newAccount.name,
+                  onChange: (e) => setNewAccount({...newAccount, name: e.target.value}),
+                  className: "flex-1 p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                }),
+                React.createElement('input', {
+                  type: "number",
+                  placeholder: "Initial Balance",
+                  value: newAccount.balance,
+                  onChange: (e) => setNewAccount({...newAccount, balance: e.target.value}),
+                  className: "flex-1 p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                }),
+                React.createElement('button', {
+                  onClick: addAccount,
+                  className: "bg-red-900 text-white px-6 py-3 rounded hover:bg-red-800 transition font-semibold"
+                }, "Add Account")
+              )
+            ),
+
+            accounts.length === 0 ? 
+              React.createElement('div', { className: "text-center p-8 bg-neutral-900 rounded-lg border border-neutral-800" },
+                React.createElement('p', { className: "text-neutral-500 mb-4" }, "No trading accounts yet."),
+                React.createElement('p', { className: "text-neutral-400 text-sm" }, "Add your first account to start tracking trades.")
+              )
+              :
+              React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                accounts.map(account => {
+                  const accountStats = calculateStats(account.id);
+                  const profitLoss = account.currentBalance - account.initialBalance;
+                  const profitPercent = ((profitLoss) / account.initialBalance * 100).toFixed(2);
+                  return React.createElement('div', { 
+                    key: account.id, 
+                    className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800 hover:border-red-900 transition cursor-pointer",
+                    onClick: () => {
+                      setSelectedAccountId(account.id);
+                      setCurrentPage('statistics');
+                    }
+                  },
+                    React.createElement('div', { className: "flex justify-between items-start mb-4" },
+                      React.createElement('h3', { className: "text-xl font-bold" }, account.name),
+                      accounts.length > 1 && React.createElement('button', {
+                        onClick: (e) => {
+                          e.stopPropagation();
+                          deleteAccount(account.id);
+                        },
+                        className: "text-red-500 hover:text-red-400",
+                        title: "Delete Account"
+                      }, React.createElement(XIcon, { size: 20 }))
+                    ),
+                    React.createElement('div', { className: "space-y-3" },
+                      React.createElement('div', { className: "flex justify-between" },
+                        React.createElement('div', null,
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Initial Balance"),
+                          React.createElement('p', { className: "text-white" }, `$${account.initialBalance.toFixed(2)}`)
+                        ),
+                        React.createElement('div', { className: "text-right" },
+                          React.createElement('p', { className: "text-neutral-400 text-sm" }, "Current Balance"),
+                          React.createElement('p', { className: "text-lg font-semibold" }, `$${account.currentBalance.toFixed(2)}`)
+                        )
+                      ),
+                      React.createElement('div', { className: "pt-3 border-t border-neutral-800" },
+                        React.createElement('p', { 
+                          className: `font-semibold text-lg ${parseFloat(profitPercent) >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                        }, `${profitPercent >= 0 ? '+' : ''}${profitPercent}% ($${profitLoss.toFixed(2)})`),
+                        React.createElement('div', { className: "grid grid-cols-2 gap-2 mt-2" },
+                          React.createElement('div', null,
+                            React.createElement('p', { className: "text-sm text-neutral-400" }, "Trades"),
+                            React.createElement('p', { className: "text-white" }, accountStats.total)
+                          ),
+                          React.createElement('div', null,
+                            React.createElement('p', { className: "text-sm text-neutral-400" }, "Win Rate"),
+                            React.createElement('p', { className: "text-white" }, `${accountStats.winRate}%`)
+                          )
+                        )
+                      )
+                    )
+                  );
+                })
+              )
+          ),
+
+          // Statistics Page
+          currentPage === 'statistics' && React.createElement('div', null,
+            React.createElement('div', { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6" },
+              React.createElement('h2', { className: "text-2xl font-bold text-red-900" }, "Statistics"),
+              React.createElement('div', { className: "flex gap-3 items-center" },
+                React.createElement('select', {
+                  value: selectedAccountId || '',
+                  onChange: (e) => setSelectedAccountId(e.target.value || null),
+                  className: "bg-neutral-800 text-white px-4 py-2 rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                },
+                  React.createElement('option', { value: "" }, "All Accounts"),
+                  accounts.map(acc => (
+                    React.createElement('option', { key: acc.id, value: acc.id }, acc.name)
+                  ))
+                )
+              )
+            ),
+            
+            selectedAccountId && React.createElement('div', { className: "bg-neutral-900 p-4 rounded-lg border border-red-900 mb-6" },
+              React.createElement('h3', { className: "text-lg font-semibold text-red-900" },
+                `Viewing: ${accounts.find(a => a.id === selectedAccountId)?.name}`
+              )
+            ),
+            
+            React.createElement('div', { className: "grid grid-cols-2 md:grid-cols-4 gap-4 mb-8" },
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2 text-sm" }, "Total Trades"),
+                React.createElement('p', { className: "text-2xl sm:text-3xl font-bold" }, selectedAccountId ? calculateStats(selectedAccountId).total : stats.total)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2 text-sm" }, "Wins"),
+                React.createElement('p', { className: "text-2xl sm:text-3xl font-bold text-green-500" }, selectedAccountId ? calculateStats(selectedAccountId).wins : stats.wins)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2 text-sm" }, "Losses"),
+                React.createElement('p', { className: "text-2xl sm:text-3xl font-bold text-red-500" }, selectedAccountId ? calculateStats(selectedAccountId).losses : stats.losses)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-2 text-sm" }, "Win Rate"),
+                React.createElement('p', { className: "text-2xl sm:text-3xl font-bold text-green-500" }, `${selectedAccountId ? calculateStats(selectedAccountId).winRate : stats.winRate}%`)
+              )
+            ),
+            
+            React.createElement('div', { className: "mb-8" },
+              React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Trade Performance Chart"),
+              React.createElement('div', { className: "bg-neutral-900 p-4 rounded-lg border border-neutral-800" },
+                React.createElement(TradePerformanceChart, { 
+                  trades: trades, 
+                  accountId: selectedAccountId 
+                })
+              )
+            ),
+            
+            React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" },
+              React.createElement('div', { className: "bg-neutral-900 p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-4 text-lg" }, "Total P&L"),
+                React.createElement('p', { 
+                  className: `text-4xl font-bold ${(selectedAccountId ? calculateStats(selectedAccountId).totalPnL : stats.totalPnL) >= 0 ? 'text-green-500' : 'text-red-500'}` 
+                }, `$${(selectedAccountId ? calculateStats(selectedAccountId).totalPnL : stats.totalPnL).toFixed(2)}`)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-4 text-lg" }, "Average Win"),
+                React.createElement('p', { className: "text-4xl font-bold text-green-500" }, `$${selectedAccountId ? calculateStats(selectedAccountId).avgWin : stats.avgWin}`)
+              ),
+              React.createElement('div', { className: "bg-neutral-900 p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-neutral-400 mb-4 text-lg" }, "Average Loss"),
+                React.createElement('p', { className: "text-4xl font-bold text-red-500" }, `$${Math.abs(selectedAccountId ? calculateStats(selectedAccountId).avgLoss : stats.avgLoss)}`)
+              )
+            ),
+            
+            React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8" },
+              React.createElement('div', { className: "bg-neutral-900 p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Performance Metrics"),
+                React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
+                  React.createElement('div', null,
+                    React.createElement('h4', { className: "text-neutral-400 mb-2" }, "Profit Factor"),
+                    React.createElement('p', { className: "text-3xl font-bold" }, selectedAccountId ? calculateStats(selectedAccountId).profitFactor : stats.profitFactor)
+                  ),
+                  React.createElement('div', null,
+                    React.createElement('h4', { className: "text-neutral-400 mb-2" }, "Expectancy"),
+                    React.createElement('p', { className: "text-3xl font-bold" }, 
+                      `$${((selectedAccountId ? calculateStats(selectedAccountId).totalPnL : stats.totalPnL) / (selectedAccountId ? calculateStats(selectedAccountId).total : stats.total) || 0).toFixed(2)}`
+                    )
+                  )
+                )
+              ),
+              
+              React.createElement('div', { className: "bg-neutral-900 p-6 rounded-lg border border-neutral-800" },
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Recent Trades Log"),
+                React.createElement('div', { className: "space-y-3 max-h-64 overflow-y-auto" },
+                  getRecentTrades(5).map(trade => {
+                    const result = parseFloat(trade.result || 0);
+                    const isWin = trade.outcome === 'win';
+                    return React.createElement('div', {
+                      key: trade.id,
+                      className: "flex justify-between items-center p-3 border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800 cursor-pointer",
+                      onClick: () => setSelectedTrade(trade)
+                    },
+                      React.createElement('div', null,
+                        React.createElement('p', { className: "font-semibold" }, trade.pair),
+                        React.createElement('p', { className: "text-sm text-neutral-400" }, 
+                          new Date(trade.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))
+                      ),
+                      React.createElement('div', { className: "text-right" },
+                        React.createElement('p', { 
+                          className: `font-bold ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                        }, `$${result.toFixed(2)}`),
+                        React.createElement('p', { 
+                          className: `text-sm ${isWin ? 'text-green-500' : 'text-red-500'}` 
+                        }, trade.outcome.toUpperCase())
+                      )
+                    );
+                  })
+                )
+              )
+            ),
+            
+            React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-2 gap-6" },
+              React.createElement('div', null,
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Monthly Calendar"),
+                React.createElement(TradeCalendar, {
+                  trades: trades,
+                  accountId: selectedAccountId,
+                  onDayClick: (date) => {
+                    setSelectedDate(date);
+                  }
+                })
+              ),
+              
+              React.createElement('div', null,
+                React.createElement('h3', { className: "text-xl font-semibold text-red-900 mb-4" }, "Trades Log"),
+                React.createElement(TradeLog, {
+                  trades: trades,
+                  accountId: selectedAccountId,
+                  onTradeClick: (trade) => setSelectedTrade(trade)
+                })
+              )
+            )
+          ),
+
+          // Trades Log Page
+          currentPage === 'tradesLog' && React.createElement('div', null,
+            React.createElement('div', { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6" },
+              React.createElement('h2', { className: "text-2xl font-bold text-red-900" }, "Trades Log"),
+              React.createElement('div', { className: "flex gap-3 items-center" },
+                React.createElement('select', {
+                  value: logAccountFilter,
+                  onChange: (e) => setLogAccountFilter(e.target.value),
+                  className: "bg-neutral-800 text-white px-4 py-2 rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                },
+                  React.createElement('option', { value: "" }, "All Accounts"),
+                  accounts.map(acc => (
+                    React.createElement('option', { key: acc.id, value: acc.id }, acc.name)
+                  ))
+                )
+              )
+            ),
+            
+            React.createElement(TradeLog, {
+              trades: trades,
+              accountId: logAccountFilter || null,
+              onTradeClick: (trade) => setSelectedTrade(trade)
+            })
+          ),
+
+          // Add Trade Page
+          currentPage === 'addTrade' && React.createElement('div', null,
+            React.createElement('h2', { className: "text-2xl font-bold text-red-900 mb-6" }, "Add New Trade"),
+            
+            React.createElement('div', { className: "bg-neutral-900 p-4 sm:p-6 rounded-lg border border-neutral-800" },
+              React.createElement('form', { onSubmit: (e) => { e.preventDefault(); addTrade(); } },
+                React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-2 gap-6 mb-6" },
+                  // Left Column
+                  React.createElement('div', { className: "space-y-4" },
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Trading Pair *"),
+                      React.createElement('input', {
+                        type: "text",
+                        placeholder: "e.g., EUR/USD, BTC/USD, AAPL",
+                        value: newTrade.pair,
+                        onChange: (e) => setNewTrade({...newTrade, pair: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                        required: true
+                      })
+                    ),
+                    
+                    React.createElement('div', { className: "grid grid-cols-2 gap-4" },
+                      React.createElement('div', null,
+                        React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Date *"),
+                        React.createElement('input', {
+                          type: "date",
+                          value: newTrade.date,
+                          onChange: (e) => setNewTrade({...newTrade, date: e.target.value}),
+                          className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                          required: true
+                        })
+                      ),
+                      React.createElement('div', null,
+                        React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Time"),
+                        React.createElement('input', {
+                          type: "time",
+                          value: newTrade.time,
+                          onChange: (e) => setNewTrade({...newTrade, time: e.target.value}),
+                          className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                        })
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Account *"),
+                      React.createElement('select', {
+                        value: newTrade.accountId,
+                        onChange: (e) => setNewTrade({...newTrade, accountId: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                        required: true
+                      },
+                        React.createElement('option', { value: "" }, "Select Account"),
+                        accounts.map(acc => (
+                          React.createElement('option', { key: acc.id, value: acc.id }, acc.name)
+                        ))
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Risk Amount ($) *"),
+                      React.createElement('input', {
+                        type: "number",
+                        step: "0.01",
+                        placeholder: "e.g., 100",
+                        value: newTrade.risk,
+                        onChange: (e) => setNewTrade({...newTrade, risk: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                        required: true
+                      })
+                    )
+                  ),
+                  
+                  // Right Column
+                  React.createElement('div', { className: "space-y-4" },
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Risk:Reward Ratio *"),
+                      React.createElement('input', {
+                        type: "text",
+                        placeholder: "e.g., 1:2, 1:1.5, 1:3",
+                        value: newTrade.rr,
+                        onChange: (e) => setNewTrade({...newTrade, rr: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                        required: true
+                      }),
+                      React.createElement('p', { className: "text-xs text-neutral-500 mt-1" }, "Format: Risk:Reward (e.g., 1:2 means risking 1 to gain 2)")
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Outcome *"),
+                      React.createElement('select', {
+                        value: newTrade.outcome,
+                        onChange: (e) => setNewTrade({...newTrade, outcome: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none",
+                        required: true
+                      },
+                        React.createElement('option', { value: "" }, "Select Outcome"),
+                        React.createElement('option', { value: "win" }, "Win"),
+                        React.createElement('option', { value: "loss" }, "Loss"),
+                        React.createElement('option', { value: "breakeven" }, "Breakeven")
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Bias / Side"),
+                      React.createElement('select', {
+                        value: newTrade.bias,
+                        onChange: (e) => setNewTrade({...newTrade, bias: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                      },
+                        React.createElement('option', { value: "" }, "Select Bias"),
+                        React.createElement('option', { value: "Bullish" }, "Bullish (BUY)"),
+                        React.createElement('option', { value: "Bearish" }, "Bearish (SELL)"),
+                        React.createElement('option', { value: "Neutral" }, "Neutral")
+                      )
+                    ),
+                    
+                    React.createElement('div', null,
+                      React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Confidence Level"),
+                      React.createElement('select', {
+                        value: newTrade.confidence,
+                        onChange: (e) => setNewTrade({...newTrade, confidence: e.target.value}),
+                        className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                      },
+                        React.createElement('option', { value: "" }, "Select Confidence"),
+                        React.createElement('option', { value: "High" }, "High"),
+                        React.createElement('option', { value: "Medium" }, "Medium"),
+                        React.createElement('option', { value: "Low" }, "Low")
+                      )
+                    )
+                  )
+                ),
+                
+                React.createElement('div', { className: "mb-6" },
+                  React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Confirmation / Setup"),
+                  React.createElement('input', {
+                    type: "text",
+                    placeholder: "e.g., Breakout, Retest, Divergence, etc.",
+                    value: newTrade.confirmation,
+                    onChange: (e) => setNewTrade({...newTrade, confirmation: e.target.value}),
+                    className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                  })
+                ),
+                
+                React.createElement('div', { className: "mb-6" },
+                  React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Notes / Review"),
+                  React.createElement('textarea', {
+                    placeholder: "Enter trade notes, lessons learned, emotional state, etc.",
+                    value: newTrade.notes,
+                    onChange: (e) => setNewTrade({...newTrade, notes: e.target.value}),
+                    rows: "4",
+                    className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                  })
+                ),
+                
+                React.createElement('div', { className: "mb-6" },
+                  React.createElement('label', { className: "block text-neutral-400 mb-2" }, "Screenshot URL (Optional)"),
+                  React.createElement('input', {
+                    type: "url",
+                    placeholder: "Paste screenshot URL (e.g., from Imgur, Cloudinary)",
+                    value: newTrade.screenshot,
+                    onChange: (e) => setNewTrade({...newTrade, screenshot: e.target.value}),
+                    className: "w-full p-3 bg-neutral-800 text-white rounded border border-neutral-700 focus:border-red-900 focus:outline-none"
+                  })
+                ),
+                
+                React.createElement('div', { className: "flex justify-end" },
+                  React.createElement('button', {
+                    type: "submit",
+                    className: "bg-red-900 text-white px-8 py-3 rounded hover:bg-red-800 transition font-semibold text-lg"
+                  }, "Add Trade")
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    // Render the app
+    ReactDOM.render(React.createElement(TradingJournal), document.getElementById('root'));
+  </script>
+</body>
+</html>
